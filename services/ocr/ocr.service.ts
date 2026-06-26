@@ -1,6 +1,4 @@
-import { createWorker } from "tesseract.js";
-import { PDFParse } from "pdf-parse";
-import { pdfToPng } from "pdf-to-png-converter";
+// Dynamic imports are used inside methods to prevent SSR evaluation errors (e.g. ReferenceError: DOMMatrix is not defined)
 
 export interface OCRResult {
   success: boolean;
@@ -41,6 +39,7 @@ export class OCRService {
 
         // Step A: Attempt standard PDF Text Parsing
         try {
+          const { PDFParse } = await import("pdf-parse");
           const parser = new PDFParse({ data: fileBuffer });
           const result = await parser.getText();
           pdfText = result.text ? result.text.trim() : "";
@@ -64,6 +63,7 @@ export class OCRService {
 
         // Step B: Scanned PDF Fallback (Render pages to PNG and run OCR)
         try {
+          const { pdfToPng } = await import("pdf-to-png-converter");
           const pngPages = await pdfToPng(fileBuffer, {
             viewportScale: 2.0, // Scale up for optimal OCR accuracy
           });
@@ -74,6 +74,7 @@ export class OCRService {
 
           let combinedTranscript = "";
           // Instantiate a single Tesseract worker to run OCR across all pages efficiently
+          const { createWorker } = await import("tesseract.js");
           const worker = await createWorker("eng");
 
           for (const page of pngPages) {
@@ -98,6 +99,7 @@ export class OCRService {
       } else {
         // Step C: Image OCR (PNG, JPG, JPEG)
         try {
+          const { createWorker } = await import("tesseract.js");
           const worker = await createWorker("eng");
           const {
             data: { text },
