@@ -14,6 +14,24 @@
 
 ---
 
+## 🌐 Live Deployment
+
+Access the live platform hosted on Vercel:
+
+👉 **Production URL**: [https://intership-project-shotlin.vercel.app](https://intership-project-shotlin.vercel.app)
+
+> [!NOTE]
+> To seed the initial administrative and physician accounts on your database, run the seed handler by visiting `https://intership-project-shotlin.vercel.app/api/auth/seed` in your browser.
+
+### 🔑 Test Credentials
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **System Administrator** (Admin) | `admin@aurahealth.com` | `AdminPassword123!` |
+| **Cardiology Specialist** (Doctor) | `sarah.jenkins@aurahealth.com` | `DoctorPassword123!` |
+
+---
+
 ## ✨ Features at a Glance
 
 <table>
