@@ -1,0 +1,218 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 1. Enums
+enum UserRole {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum DoctorCategory {
+  GENERAL_PHYSICIAN
+  CARDIOLOGIST
+  NEUROLOGIST
+  PEDIATRICIAN
+  DERMATOLOGIST
+  ORTHOPEDIC
+  GYNECOLOGIST
+  ENT_SPECIALIST
+  DIABETOLOGIST
+  OTHER
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  BUSY
+  ON_LEAVE
+  OFFLINE
+}
+
+enum ReportStatus {
+  UPLOADED
+  PENDING
+  OCR_COMPLETED
+  AI_ANALYZING
+  DOCTOR_ASSIGNED
+  WAITING_FOR_ADMIN
+  WAITING_REVIEW
+  COMPLETED
+}
+
+enum OCRStatus {
+  UPLOADING
+  OCR_PROCESSING
+  OCR_COMPLETED
+  MANUAL
+  FAILED
+}
+
+enum UrgencyLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVIEWED
+  NEEDS_FOLLOW_UP
+  ESCALATED
+}
+
+enum AISource {
+  GEMINI
+  FALLBACK_RULE_ENGINE
+}
+
+// 2. Models
+model User {
+  id              String           @id @default(uuid())
+  fullName        String
+  email           String           @unique
+  password        String           // Hashed password
+  role            UserRole
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  
+  // Relations
+  patientProfiles PatientProfile[]
+  doctorProfile   DoctorProfile?
+
+  @@index([email])
+  @@index([role])
+}
+
+model PatientProfile {
+  id       String          @id @default(uuid())
+  userId   String
+  age      Int
+  gender   String
+  phone    String
+  address  String
+  relation String          // e.g., "Self", "Spouse", "Child", "Parent", "Dependent"
+  
+  // Relations
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports  PatientReport[]
+
+  @@index([userId])
+}
+
+model DoctorProfile {
+  id                 String             @id @default(uuid())
+  userId             String             @unique
+  specialization     String
+  category           DoctorCategory
+  experienceYears    Int
+  availabilityStatus AvailabilityStatus @default(AVAILABLE)
+  qualification      String
+  hospitalName       String
+  phone              String?
+  profileImage       String?
+  bio                String             @db.Text
+
+  // Relations
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedReports    PatientReport[]
+  assignments        DoctorAssignment[]
+
+  @@index([category])
+  @@index([userId])
+}
+
+model PatientReport {
+  id               String             @id @default(uuid())
+  patientId        String
+  symptoms         String             @db.Text
+  uploadedFile     String             // URL or storage path
+  fileType         String             // e.g. "application/pdf", "image/png"
+  reportTranscript String             @db.Text
+  ocrStatus        OCRStatus          @default(UPLOADING)
+  ocrCompletedAt   DateTime?
+  ocrSource        String?
+  status           ReportStatus       @default(PENDING)
+  assignedDoctorId String?
+  archived         Boolean            @default(false)
+  uploadedAt       DateTime           @default(now())
+
+  // Relations
+  patient          PatientProfile     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  assignedDoctor   DoctorProfile?     @relation(fields: [assignedDoctorId], references: [id], onDelete: SetNull)
+  aiAnalysisLogs   AIAnalysisLog[]
+  assignments      DoctorAssignment[]
+
+  @@index([patientId])
+  @@index([assignedDoctorId])
+  @@index([status])
+}
+
+model AIAnalysisLog {
+  id                   String         @id @default(uuid())
+  reportId             String
+  modelUsed            String
+  source               AISource
+  suggestedCategory    DoctorCategory
+  confidence           Float          // Score between 0.0 and 1.0
+  urgency              UrgencyLevel
+  reason               String         @db.Text
+  keywords             Json           // Array of clinical keywords (e.g. ["chest pain", "dyspnea"])
+  manualReviewRequired Boolean        @default(false)
+  rawResponse          Json           // Full raw JSON response from AI provider
+  createdAt            DateTime       @default(now())
+
+  // Relations
+  report               PatientReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@index([suggestedCategory])
+}
+
+model DoctorAssignment {
+  id           String         @id @default(uuid())
+  reportId     String
+  doctorId     String
+  assignedBy   String         // "SYSTEM" or Admin User ID/Name
+  assignedAt   DateTime       @default(now())
+  reviewStatus ReviewStatus   @default(PENDING)
+  reviewNotes  String?        @db.Text
+  reviewedAt   DateTime?
+
+  // Relations
+  report       PatientReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  doctor       DoctorProfile  @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@index([doctorId])
+}
+
+model AuditLog {
+  id                String    @id @default(uuid())
+  adminId           String
+  adminName         String
+  action            String    // e.g., "ASSIGN_DOCTOR", "RE_ANALYZE", "RE_EXTRACT", "EDIT_TRANSCRIPT", "MARK_URGENT", "ARCHIVE", "CREATE_DOCTOR", "UPDATE_DOCTOR", "DELETE_DOCTOR"
+  timestamp         DateTime  @default(now())
+  oldValue          String?   @db.Text
+  newValue          String?   @db.Text
+  affectedReportId  String?
+  affectedDoctorId  String?
+  affectedPatientId String?
+
+  @@index([adminId])
+  @@index([timestamp])
+  @@index([affectedReportId])
+}
